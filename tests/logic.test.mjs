@@ -4,6 +4,7 @@
 import assert from "node:assert";
 import { LEVELS, SCENE_W, SCENE_H } from "../game/src/config.js";
 import * as W from "../game/src/world.js";
+import * as FX from "../game/src/fx.js";
 
 let passed = 0;
 const check = (name, fn) => { fn(); passed++; console.log("  ok -", name); };
@@ -150,6 +151,36 @@ check("clock formatting", () => {
   assert.equal(W.formatClock(0), "0:00");
   assert.equal(W.formatClock(65), "1:05");
   assert.equal(W.formatClock(180), "3:00");
+});
+
+check("confetti burst is deterministic for a seed and grows with combo", () => {
+  const a = FX.spawnBurst(200, 180, 0, 1, 1000, 42);
+  const b = FX.spawnBurst(200, 180, 0, 1, 1000, 42);
+  assert.deepEqual(a, b);
+  assert.equal(a.length, FX.BASE_BURST);
+  assert.ok(a.every((p) => p.x === 200 && p.y === 180 && p.side === 0));
+  assert.ok(FX.burstSize(4) > FX.burstSize(1));
+  assert.equal(FX.burstSize(99), FX.MAX_BURST);
+});
+
+check("particles move, fall under gravity and expire", () => {
+  const burst = FX.spawnBurst(200, 180, 1, 2, 0, 7);
+  const stepped = FX.stepParticles(burst, 100, 100);
+  assert.equal(stepped.length, burst.length);
+  assert.ok(stepped.some((p, i) => p.x !== burst[i].x || p.y !== burst[i].y));
+  assert.ok(stepped.every((p, i) => p.vy > burst[i].vy - 40));
+  assert.equal(FX.stepParticles(burst, 16, 100000).length, 0);
+  assert.equal(FX.particleFade(burst[0], burst[0].born), 0);
+  assert.equal(FX.particleFade(burst[0], burst[0].born + burst[0].life + 1), 1);
+});
+
+check("points floater rises, fades and finishes", () => {
+  const f = FX.spawnFloater(300, 220, 0, 130, 500);
+  const early = FX.floaterAt(f, 650);
+  const late = FX.floaterAt(f, 1700);
+  assert.ok(early.y < 220 && early.alpha === 1 && !early.done);
+  assert.ok(late.y < early.y && late.alpha < 1);
+  assert.equal(FX.floaterAt(f, 5000).done, true);
 });
 
 console.log(`\n${passed} checks passed`);
