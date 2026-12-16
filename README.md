@@ -41,7 +41,8 @@ is a real, clickable change, never a rendering accident.
 
 Sound is synthesized with WebAudio — music-box chimes for finds that rise
 with your combo, a soft thud for misses, a little arpeggio for a completed
-diorama.
+diorama. A find also bursts confetti on both pictures at the mirrored
+spot, with a floating "+points" label; longer combos burst bigger.
 
 ## Running
 
@@ -68,6 +69,7 @@ game/src/render.js     all canvas drawing: three scenes, HUD, markers,
 game/src/main.js       input (mouse + keyboard), scaling, animation loop,
                        screenshot staging
 game/src/audio.js      WebAudio-synthesised sound effects
+game/src/fx.js         pure confetti / points-floater simulation (no DOM)
 tests/logic.test.mjs   headless rules test (node tests/logic.test.mjs)
 screenshots/           1-start / 2-play / 3-deep / 4-greenhouse (1280×800)
 main.ts                hands in game/ + screenshots/ and writes dossier.json
