@@ -5,6 +5,7 @@ import { LEVELS, SCENE_W, SCENE_H } from "./config.js";
 import * as Wd from "./world.js";
 import { draw, buttonsFor, PANELS, W, H } from "./render.js";
 import { sfx, toggleMute, isMuted } from "./audio.js";
+import { spawnBurst, spawnFloater, stepParticles } from "./fx.js";
 
 const canvas = document.getElementById("game");
 const status = document.getElementById("status");
@@ -12,7 +13,7 @@ const ctx = canvas.getContext("2d");
 const params = new URLSearchParams(location.search);
 
 let state = Wd.newGame(0, "timed");
-const fx = { misses: [], pulses: [] };
+const fx = { misses: [], pulses: [], particles: [], floaters: [] };
 let hoverId = null;
 let view = { scale: 1, ox: 0, oy: 0 };
 
@@ -39,7 +40,12 @@ function announce() { status.textContent = state.message; }
 function applyEvent(ev) {
   if (!ev) return;
   if (ev.type === "found" || ev.type === "win") {
-    fx.pulses.push({ id: ev.diff.id, t: performance.now() });
+    const now = performance.now();
+    fx.pulses.push({ id: ev.diff.id, t: now });
+    fx.particles.push(...spawnBurst(ev.diff.x, ev.diff.y, ev.side ?? 0, state.combo, now));
+    if (ev.points) {
+      fx.floaters.push(spawnFloater(ev.diff.x, ev.diff.y, ev.side ?? 0, ev.points, now));
+    }
     if (ev.type === "win") sfx.win(); else sfx.found(state.combo);
   } else if (ev.type === "miss" || ev.type === "lose") {
     if (ev.x !== undefined) fx.misses.push({ side: ev.side, x: ev.x, y: ev.y, t: performance.now() });
@@ -74,6 +80,8 @@ function doAction(id) {
     sfx.click();
   }
   fx.misses.length = 0;
+  fx.particles.length = 0;
+  fx.floaters.length = 0;
   announce();
 }
 
@@ -169,6 +177,8 @@ function frame(now) {
   }
   fx.misses = fx.misses.filter((m) => now - m.t < 950);
   fx.pulses = fx.pulses.filter((p) => now - p.t < 2600);
+  fx.particles = stepParticles(fx.particles, dt * 1000, now);
+  fx.floaters = fx.floaters.filter((f) => now - f.born < f.life);
   ctx.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
   ctx.fillStyle = "#171233";
   ctx.fillRect(0, 0, innerWidth, innerHeight);

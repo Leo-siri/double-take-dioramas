@@ -3,6 +3,7 @@
 // difference in config.js applied, so the two are truly near-identical.
 import { SCENE_W, SCENE_H, LEVELS } from "./config.js";
 import { remaining, foundCount, formatClock, HINTS_PER_LEVEL } from "./world.js";
+import { particleFade, floaterAt } from "./fx.js";
 
 export const W = 1280;
 export const H = 800;
@@ -776,6 +777,53 @@ function drawButton(c, b, hover) {
     b.disabled ? "rgba(255,247,232,.35)" : b.primary ? "#3a2703" : CREAM, "center", "800");
 }
 
+// Confetti from fx.js, mirrored onto both panels: a find on the left
+// picture celebrates on the right one too, reinforcing the pair.
+function drawParticles(c, fx, now) {
+  for (const p of fx.particles ?? []) {
+    const fade = particleFade(p, now);
+    const alpha = fade < 0.6 ? 1 : Math.max(0, 1 - (fade - 0.6) / 0.4);
+    if (alpha <= 0) continue;
+    for (const panel of PANELS) {
+      const x = panel.x + p.x;
+      const y = panel.y + p.y;
+      c.save();
+      c.globalAlpha = alpha;
+      c.translate(x, y);
+      c.rotate(p.tilt);
+      c.fillStyle = p.color;
+      const r = p.size * (1 - fade * 0.45);
+      if (p.shape === 0) {
+        c.beginPath();
+        c.arc(0, 0, r, 0, Math.PI * 2);
+        c.fill();
+      } else if (p.shape === 1) {
+        c.fillRect(-r * 1.7, -r * 0.45, r * 3.4, r * 0.9);
+      } else {
+        c.beginPath();
+        c.moveTo(0, -r * 1.5);
+        c.lineTo(r, 0);
+        c.lineTo(0, r * 1.5);
+        c.lineTo(-r, 0);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+  }
+  for (const f of fx.floaters ?? []) {
+    const at = floaterAt(f, now);
+    if (at.done || at.alpha <= 0) continue;
+    for (const panel of PANELS) {
+      c.save();
+      c.globalAlpha = at.alpha;
+      text(c, `+${f.points}`, panel.x + at.x, panel.y + at.y - 34, 27, "#ffffff", "center", "900");
+      text(c, `+${f.points}`, panel.x + at.x, panel.y + at.y - 36, 27, GREEN, "center", "900");
+      c.restore();
+    }
+  }
+}
+
 export function draw(c, s, fx, hoverId, muted, now) {
   // backdrop: deep violet with confetti dust
   grad(c, 0, 0, W, H, [[0, "#171233"], [0.6, "#211748"], [1, "#2c1e5e"]]);
@@ -863,6 +911,7 @@ export function draw(c, s, fx, hoverId, muted, now) {
       }
     }
   }
+  drawParticles(c, fx, now);
   // miss X marks
   for (const m of fx.misses) {
     const p = PANELS[m.side];
